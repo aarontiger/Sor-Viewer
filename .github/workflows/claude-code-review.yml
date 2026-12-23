@@ -1,0 +1,68 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Skip draft PRs, fork PRs (no access to secrets), and duplicate triggers from the action's own pushes.
+    if: |
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Review PR with Claude Code (DeepSeek relay)
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Used to satisfy the action's auth check and sent as x-api-key to the relay.
+          anthropic_api_key: ${{ secrets.DEEPSEEK_API_KEY }}
+          # Use the workflow's GITHUB_TOKEN instead of the official Claude GitHub App token exchange.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            请用中文对本次 PR 做代码审查，重点关注：
+            1. 正确性：bug、边界条件、错误处理
+            2. 安全性：注入、敏感信息泄露、鉴权问题
+            3. 性能与资源使用
+            4. 可读性与可维护性、是否遵循项目现有风格
+            5. 测试覆盖是否充分
+
+            针对具体代码行的问题，用 mcp__github_inline_comment__create_inline_comment 发到对应文件和行；
+            其余总体结论（优点、必须修改项、建议）放在总结评论里。
+            只做审查，不要修改代码、不要提交 commit。
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+          # Point Claude Code at the DeepSeek Anthropic-compatible endpoint.
+          settings: |
+            {
+              "model": "deepseek-flash[1m]",
+              "env": {
+                "ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic",
+                "ANTHROPIC_AUTH_TOKEN": "${{ secrets.DEEPSEEK_API_KEY }}",
+                "ANTHROPIC_MODEL": "deepseek-flash[1m]",
+                "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-flash[1m]",
+                "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-flash[1m]",
+                "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-flash[1m]"
+              }
+            }
+          additional_permissions: |
+            actions: read
