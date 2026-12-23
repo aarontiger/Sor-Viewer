@@ -21,7 +21,7 @@ button?.addEventListener("click", function handleClick() {
 
   checkBrowserCompatibility(input);
   UserInterface.clearDivs();
-  /**@todo fix the typescript error */
+  /**@todo 修复 TypeScript 错误 */
   // @ts-expect-error
   const file = input.files[0];
   const reader = new FileReader();
@@ -57,14 +57,14 @@ function checkBrowserCompatibility(input: HTMLElement | null) {
   if (!input) {
     flashMessage("Couldn't find the fileinput element.");
     return;
-    /**@todo fix the typescript error */
+    /**@todo 修复 TypeScript 错误 */
     // @ts-expect-error
   } else if (!input.files) {
     flashMessage(
       "This browser doesn't seem to support the `files` property of file inputs."
     );
     return;
-    /**@todo fix the typescript error */
+    /**@todo 修复 TypeScript 错误 */
     // @ts-expect-error
   } else if (!input.files[0]) {
     flashMessage("Please select a file before clicking 'Load'", "Warning");
